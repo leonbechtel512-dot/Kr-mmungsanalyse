@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MathQuest: Das Geheimnis der Krümmung</title>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel für JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* Globale und Gamification Animationen */
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap');
+        
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            color: #e2e8f0;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        .pop-in {
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        .float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        .shake {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+            border: 2px solid #ef4444 !important;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-2px, 0, 0); }
+            20%, 80% { transform: translate3d(4px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-8px, 0, 0); }
+            40%, 60% { transform: translate3d(8px, 0, 0); }
+        }
+
+        /* 3D Button Styles */
+        .btn-3d {
+            transition: all 0.1s;
+            position: relative;
+            top: 0;
+        }
+        .btn-3d:active:not(:disabled) {
+            top: 4px;
+            border-bottom-width: 0px !important;
+            transform: translateY(4px);
+        }
+        .btn-3d:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        /* Mathe Formatierung */
+        .math {
+            font-family: 'Times New Roman', Times, serif;
+            font-style: italic;
+            font-weight: bold;
+            color: #fcd34d;
+            letter-spacing: 1px;
+            white-space: nowrap; /* Formeln nicht umbrechen */
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // --- DATEN-STRUKTUR: Welten & Level ---
+        const worldsData = [
+            {
+                id: 0,
+                title: "Welt 1: Das Tal der Kurven",
+                description: "Verstehe die visuelle Bedeutung von Krümmung.",
+                levels: [
+                    {
+                        type: 'read',
+                        title: "Die Autofahrt",
+                        graphType: 'realGraph',
+                        text: "Stell dir vor, der Graph einer Funktion ist eine Straße aus der Vogelperspektive. Fährst du diese von links nach rechts ab und musst das Lenkrad <strong>nach LINKS</strong> einschlagen (z.B. bei <span class='math'>f(x) = x²</span>), ist der Graph <strong>linksgekrümmt</strong>. Musst du <strong>nach RECHTS</strong> lenken (z.B. bei <span class='math'>f(x) = -x²</span>), ist er <strong>rechtsgekrümmt</strong>.",
+                        definition: "<strong>Geometrische Interpretation:</strong><br/>Ein Graph heißt <strong>linksgekrümmt</strong>, wenn er im Verlauf (für größer werdende x-Werte) eine Linkskurve beschreibt. Er heißt <strong>rechtsgekrümmt</strong>, wenn er eine Rechtskurve beschreibt.",
+                        xp: 20
+                    },
+                    {
+                        type: 'read',
+                        title: "Die Smiley-Regel",
+                        graphType: 'smileys',
+                        text: "Ein lachender Smiley (ein 'U') ist durchgehend linksgekrümmt. Ein <strong>trauriger Smiley</strong> (ein umgedrehtes 'U' oder ein Berg) ist hingegen durchgehend <strong>rechtsgekrümmt</strong>. Hier müsstest du das Lenkrad immer nach rechts einschlagen.",
+                        definition: "<strong>Visuelle Eselsbrücke:</strong><br/>Linksgekrümmt = lachender Smiley ∪<br/>Rechtsgekrümmt = trauriger Smiley ∩",
+                        xp: 30
+                    },
+                    {
+                        type: 'read',
+                        title: "Der mathematische Kompass",
+                        graphType: 'compassPlusMinus',
+                        text: "In der Mathematik nutzen wir die 2. Ableitung als Kompass! Wir müssen den Graphen nicht mehr zeichnen, sondern können die Krümmung direkt am Vorzeichen der 2. Ableitung ablesen.",
+                        definition: "<strong>Vom Vorzeichen der 2. Ableitung auf das Krümmungsverhalten schließen:</strong><br/>Gegeben sind ein Intervall I sowie eine Funktion f.<br/>Wenn <span class='math'>f''(x) > 0</span> für alle x ∈ I ist, dann ist der Graph von f im Intervall I <strong>linksgekrümmt</strong>.<br/>Wenn <span class='math'>f''(x) < 0</span> für alle x ∈ I ist, dann ist der Graph von f im Intervall I <strong>rechtsgekrümmt</strong>.",
+                        xp: 20
+                    },
+                    {
+                        type: 'read',
+                        title: "Das Vorzeichen-Beispiel",
+                        graphType: 'curveRight',
+                        text: "Wenn du eine Funktion untersuchst und feststellst, dass z.B. <span class='math'>f''(x) = -4</span> für alle x gilt, dann ist die 2. Ableitung durchgehend negativ (< 0). Der Graph ist somit überall <strong>rechtsgekrümmt</strong>.",
+                        definition: "<strong>Erinnerung:</strong><br/><span class='math'>f''(x) > 0</span> (positiv) ➔ linksgekrümmt<br/><span class='math'>f''(x) < 0</span> (negativ) ➔ rechtsgekrümmt",
+                        xp: 50
+                    }
+                ]
+            },
+            {
+                id: 1,
+                title: "Welt 2: Die Intervall-Prüfung",
+                description: "Berechne die Krümmungsintervalle mit der 2. Ableitung.",
+                levels: [
+                    {
+                        type: 'read',
+                        title: "Die Grenzen finden",
+                        graphType: 'inflectionPoint',
+                        text: "Damit sich die Krümmung ändern kann (von links nach rechts oder umgekehrt), muss die Kurve einen Moment lang 'gerade' sein. Diese Stellen nennen wir mögliche Wendestellen.",
+                        definition: "<strong>Notwendige Bedingung für Krümmungswechsel:</strong><br/>An den Stellen, an denen sich das Krümmungsverhalten ändert (Wendestellen), wird die 2. Ableitung null. Wir berechnen diese Grenzen mit dem Ansatz:<br/><span class='math'>f''(x) = 0</span>",
+                        xp: 20
+                    },
+                    {
+                        type: 'read',
+                        title: "Die erste Grenze",
+                        graphType: 'numberLine',
+                        text: "Gegeben ist die Funktion f mit der zweiten Ableitung <span class='math'>f''(x) = 6x - 12</span>. Um die Wendestelle zu finden, setzen wir <span class='math'>6x - 12 = 0</span>. Aufgelöst nach x ergibt das <strong>x = 2</strong>. Genau an dieser Stelle kann sich das Krümmungsverhalten ändern!",
+                        definition: "<strong>1. Schritt der Intervall-Prüfung:</strong><br/>Setze die 2. Ableitung gleich null (<span class='math'>f''(x) = 0</span>) und löse nach x auf, um die Intervallgrenzen zu bestimmen.",
+                        xp: 50
+                    },
+                    {
+                        type: 'boss',
+                        title: "BOSS: Das linke Intervall",
+                        graphType: 'numberLine',
+                        text: "Wir wissen: Bei x = 2 ist <span class='math'>f''(x) = 0</span>. Untersuche das Intervall für <span class='math'>x < 2</span>. Setze eine beliebige Zahl (z.B. x = 0) in <span class='math'>f''(x) = 6x - 12</span> ein. Welches Krümmungsverhalten liegt hier vor?",
+                        definition: "<strong>2. Schritt der Intervall-Prüfung (Vorzeichen testen):</strong><br/>Wähle einen Testwert aus dem Intervall (hier <span class='math'>x < 2</span>) und setze ihn in <span class='math'>f''(x)</span> ein. Das ermittelte Vorzeichen gilt für das <strong>gesamte</strong> Intervall!",
+                        answers: [
+                            { text: "Rechtsgekrümmt", correct: true, feedback: "Brillant! f''(0) = -12. Negativ bedeutet rechtsgekrümmt." },
+                            { text: "Linksgekrümmt", correct: false, feedback: "Rechne nach: f''(0) = 6*0 - 12 = -12. Ist das > 0 oder < 0?" },
+                            { text: "Keine Krümmung", correct: false, feedback: "Das gilt nur exakt an der Stelle x = 2, nicht im ganzen Intervall." }
+                        ],
+                        xp: 100
+                    },
+                    {
+                        type: 'boss',
+                        title: "FINALER BOSS: Das rechte Intervall",
+                        graphType: 'numberLine',
+                        text: "Jetzt das Intervall <span class='math'>x > 2</span>. Setze z.B. x = 3 in <span class='math'>f''(x) = 6x - 12</span> ein. Wie ist der Graph für alle x > 2 gekrümmt?",
+                        definition: "<strong>Erinnerung:</strong><br/>Ergebnis <span class='math'>> 0</span> bedeutet linksgekrümmt.<br/>Ergebnis <span class='math'>< 0</span> bedeutet rechtsgekrümmt.",
+                        answers: [
+                            { text: "Linksgekrümmt", correct: true, feedback: "DU HAST ES GESCHAFFT! f''(3) = 6. Positiv = linksgekrümmt." },
+                            { text: "Rechtsgekrümmt", correct: false, feedback: "Rechne nach: f''(3) = 6*3 - 12 = +6. Positiv!" }
+                        ],
+                        xp: 200
+                    }
+                ]
+            },
+            {
+                id: 2,
+                title: "Welt 3: Die Meisterprüfung",
+                description: "Das große Finale: 5 Fragen, die immer schwerer werden!",
+                levels: [
+                    {
+                        type: 'boss',
+                        title: "Frage 1: Die Anschauung",
+                        graphType: 'smileys',
+                        text: "Was bedeutet es anschaulich, wenn ein Graph in einem bestimmten Intervall <strong>linksgekrümmt</strong> ist?",
+                        answers: [
+                            { text: "Er sieht aus wie ein lachender Smiley (Linkskurve).", correct: true, feedback: "Korrekt! Ein 'U' ist die klassische Linkskurve." },
+                            { text: "Er sieht aus wie ein Berg (Rechtskurve).", correct: false, feedback: "Falsch. Ein Berg ist rechtsgekrümmt (trauriger Smiley)." },
+                            { text: "Die Steigung ist immer negativ.", correct: false, feedback: "Das hat mit Monotonie zu tun, nicht direkt mit der Krümmung." }
+                        ],
+                        xp: 100
+                    },
+                    {
+                        type: 'boss',
+                        title: "Frage 2: Die Regel",
+                        graphType: 'compassPlusMinus',
+                        text: "Welche mathematische Bedingung muss für alle x in einem Intervall I gelten, damit der Graph von f dort <strong>rechtsgekrümmt</strong> ist?",
+                        answers: [
+                            { text: "<span class='math'>f''(x) < 0</span>", correct: true, feedback: "Richtig! Negativ = rechtsgekrümmt." },
+                            { text: "<span class='math'>f''(x) > 0</span>", correct: false, feedback: "Falsch. Das ist die Bedingung für linksgekrümmt." },
+                            { text: "<span class='math'>f''(x) = 0</span>", correct: false, feedback: "Falsch. Das ist die notwendige Bedingung für eine Wendestelle." }
+                        ],
+                        xp: 150
+                    },
+                    {
+                        type: 'boss',
+                        title: "Frage 3: Konstante Krümmung",
+                        graphType: 'realGraph',
+                        text: "Du hast die zweite Ableitung einer Funktion f gebildet und erhältst: <span class='math'>f''(x) = 5</span>. Welche Aussage zum Krümmungsverhalten von f ist wahr?",
+                        answers: [
+                            { text: "Der Graph ist im gesamten Definitionsbereich linksgekrümmt.", correct: true, feedback: "Exzellent! Da 5 immer > 0 ist, ist der Graph überall linksgekrümmt (wie f(x)=x²)." },
+                            { text: "Der Graph ist im gesamten Definitionsbereich rechtsgekrümmt.", correct: false, feedback: "Achtung: 5 ist positiv. Positiv bedeutet linksgekrümmt." },
+                            { text: "Der Graph hat eine Wendestelle bei x = 5.", correct: false, feedback: "f''(x) kann nie 0 werden (5 ist immer 5), also gibt es keine Wendestelle." }
+                        ],
+                        xp: 200
+                    },
+                    {
+                        type: 'boss',
+                        title: "Frage 4: Der Intervall-Check",
+                        graphType: 'numberLine',
+                        text: "Die zweite Ableitung einer Funktion lautet <span class='math'>f''(x) = 2x - 4</span>. In welchem Bereich ist der Graph <strong>rechtsgekrümmt</strong>?",
+                        answers: [
+                            { text: "Für x < 2", correct: true, feedback: "Super! Setzt du einen Testwert ein (z.B. x=0), ist f''(0) = -4. Das ist negativ, also rechtsgekrümmt." },
+                            { text: "Für x > 2", correct: false, feedback: "Setze einen Testwert ein (z.B. x=3): f''(3) = 6 - 4 = 2. Positiv = linksgekrümmt!" },
+                            { text: "Für alle x", correct: false, feedback: "Die Ableitung hat ein x, ihr Vorzeichen ändert sich also bei der Wendestelle (x=2)." }
+                        ],
+                        xp: 250
+                    },
+                    {
+                        type: 'boss',
+                        title: "Frage 5: Die Meister-Rechnung",
+                        graphType: 'inflectionPoint',
+                        text: "Gegeben ist die Funktion <span class='math'>f(x) = x³ - 3x² + 1</span>.<br/>Ihre zweite Ableitung lautet: <span class='math'>f''(x) = 6x - 6</span>.<br/>Wo ist der Graph von f <strong>linksgekrümmt</strong>?",
+                        answers: [
+                            { text: "Für x > 1", correct: true, feedback: "Meisterhaft! Wendestelle ist bei x=1. Für x > 1 (z.B. x=2) ist f''(2) = 6 > 0 (linksgekrümmt)." },
+                            { text: "Für x < 1", correct: false, feedback: "Setze x=0 ein: f''(0) = -6 < 0. Das ist rechtsgekrümmt!" },
+                            { text: "Für x > -1", correct: false, feedback: "Berechne die Wendestelle richtig: 6x - 6 = 0  =>  6x = 6  =>  x = 1." },
+                            { text: "Überall", correct: false, feedback: "f''(x) kann je nach x-Wert positiv oder negativ werden." }
+                        ],
+                        xp: 500
+                    }
+                ]
+            },
+            {
+                id: 3,
+                title: "Welt 4: Die Buch-Missionen",
+                description: "Dein digitales Training ist abgeschlossen. Zeit für das echte Buch!",
+                levels: [
+                    {
+                        type: 'read',
+                        title: "Mission: Buch aufschlagen!",
+                        graphType: 'book',
+                        text: "Du hast MathQuest erfolgreich gemeistert! Du kennst nun alle Werkzeuge, um das Krümmungsverhalten von Funktionen zu analysieren. Schnapp dir jetzt dein <strong>Mathematikbuch</strong> und zeige, dass du dein Wissen auch dort anwenden kannst.",
+                        definition: "<strong>Deine Missionen im Buch (progressiv steigend):</strong><br/><br/><span style='color: #3b82f6;'><i class='fa-solid fa-eye'></i> <strong>Level 1 (Visuell):</strong></span><br/>S. 119, Aufgabe 1 a, b, c<br/><em>(Lies die Intervalle direkt an den Graphen ab)</em><br/><br/><span style='color: #10b981;'><i class='fa-solid fa-pen'></i> <strong>Level 2 (Rechnerisch):</strong></span><br/>S. 120, Aufgabe 3 a, b, c<br/><em>(Berechne die Intervalle klassisch mit f''(x)=0 und einem Vorzeichen-Test)</em><br/><br/><span style='color: #ef4444;'><i class='fa-solid fa-skull'></i> <strong>Boss-Level (Transfer):</strong></span><br/>S. 120, Aufgabe 12 (Test 2)<br/><em>(Dir ist nur der Graph der 2. Ableitung f'' gegeben. Kannst du die wahren Aussagen finden?)</em>",
+                        xp: 1000
+                    }
+                ]
+            }
+        ];
+
+        // --- KOMPONENTEN ---
+
+        // 1. Avatar Erstellung / Login Screen
+        const LoginScreen = ({ onStart }) => {
+            const [name, setName] = useState("");
+            const [icon, setIcon] = useState("fa-user-ninja");
+            const [color, setColor] = useState("#3b82f6");
+
+            const icons = ["fa-user-ninja", "fa-user-astronaut", "fa-dragon", "fa-ghost", "fa-robot", "fa-hat-wizard"];
+            const colors = ["#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899"];
+
+            return (
+                <div className="flex flex-col items-center justify-center min-h-screen p-4 pop-in">
+                    <div className="bg-slate-800 p-8 rounded-3xl shadow-[0_0_40px_rgba(59,130,246,0.3)] max-w-md w-full border border-slate-700">
+                        <div className="text-center mb-8">
+                            <h1 className="text-4xl font-black mb-2 text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500">
+                                MathQuest
+                            </h1>
+                            <p className="text-slate-400">Das Geheimnis der Krümmung</p>
+                        </div>
+
+                        <div className="mb-6 text-center">
+                            <div className="w-24 h-24 mx-auto bg-slate-700 rounded-full flex items-center justify-center border-4 mb-4 float" style={{ borderColor: color }}>
+                                <i className={`fa-solid ${icon} text-5xl`} style={{ color: color }}></i>
+                            </div>
+                            
+                            <input 
+                                type="text" 
+                                placeholder="Dein Heldencode (Name)" 
+                                className="w-full bg-slate-900 border-2 border-slate-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-blue-500 transition-colors text-center font-bold"
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                maxLength={15}
+                            />
+                        </div>
+
+                        <div className="mb-6">
+                            <p className="text-sm text-slate-400 mb-2 font-bold uppercase tracking-wider">Wähle deinen Avatar</p>
+                            <div className="flex justify-between">
+                                {icons.map(i => (
+                                    <button key={i} onClick={() => setIcon(i)} className={`p-2 rounded-lg text-2xl transition-transform hover:scale-110 ${icon === i ? 'bg-slate-700 ring-2 ring-white' : ''}`}>
+                                        <i className={`fa-solid ${i} text-slate-300`}></i>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="mb-8">
+                            <p className="text-sm text-slate-400 mb-2 font-bold uppercase tracking-wider">Wähle deine Aura</p>
+                            <div className="flex justify-between">
+                                {colors.map(c => (
+                                    <button key={c} onClick={() => setColor(c)} className={`w-8 h-8 rounded-full transition-transform hover:scale-110 ${color === c ? 'ring-4 ring-white shadow-lg' : ''}`} style={{ backgroundColor: c }}></button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <button 
+                            disabled={!name.trim()}
+                            onClick={() => onStart({ name, icon, color, xp: 0 })}
+                            className="w-full py-4 rounded-xl font-bold text-xl text-white btn-3d bg-blue-600 border-b-4 border-blue-800 hover:bg-blue-500 flex items-center justify-center gap-2 disabled:opacity-50"
+                        >
+                            <i className="fa-solid fa-play"></i> Abenteuer starten
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        // 2. Header (XP System & Player Info)
+        const Header = ({ player }) => (
+            <div className="bg-slate-800 border-b border-slate-700 p-4 sticky top-0 z-50 shadow-lg">
+                <div className="max-w-4xl mx-auto flex justify-between items-center">
+                    <div className="flex items-center gap-3">
+                        <div className="w-12 h-12 rounded-full flex items-center justify-center border-2 bg-slate-900" style={{ borderColor: player.color }}>
+                            <i className={`fa-solid ${player.icon} text-xl`} style={{ color: player.color }}></i>
+                        </div>
+                        <div>
+                            <p className="font-bold text-lg leading-tight">{player.name}</p>
+                            <p className="text-xs text-slate-400">Krümmungs-Adept</p>
+                        </div>
+                    </div>
+                    <div className="bg-slate-900 px-4 py-2 rounded-xl border border-slate-700 flex items-center gap-2">
+                        <i className="fa-solid fa-star text-yellow-400 animate-pulse"></i>
+                        <span className="font-black text-xl text-yellow-400">{player.xp} XP</span>
+                    </div>
+                </div>
+            </div>
+        );
+
+        // 3. Welten Map (Übersichts-Dashboard)
+        const WorldMap = ({ player, maxUnlockedWorld, maxUnlockedLevel, onSelectLevel, onUnlockAll }) => {
+            const [showCheatModal, setShowCheatModal] = useState(false);
+            const [passwordInput, setPasswordInput] = useState("");
+            const [cheatError, setCheatError] = useState(false);
+
+            const handleCheatSubmit = () => {
+                if (passwordInput === "Krümmung") {
+                    onUnlockAll();
+                    setShowCheatModal(false);
+                    setPasswordInput("");
+                } else {
+                    setCheatError(true);
+                    setTimeout(() => setCheatError(false), 2000);
+                }
+            };
+
+            return (
+                <div className="max-w-4xl mx-auto p-6 pop-in">
+                    
+                    <div className="flex justify-center items-center relative mb-8">
+                        <h2 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-white to-slate-400">
+                            Wähle dein Ziel
+                        </h2>
+                        {/* Der Cheat-Key für Lehrer */}
+                        <button onClick={() => setShowCheatModal(true)} className="absolute right-0 text-2xl hover:scale-125 transition-transform drop-shadow-md cursor-pointer" title="Lehrer-Freischaltung">
+                            🔑
+                        </button>
+                    </div>
+
+                    {/* Eigenes Modal statt nativem prompt() wegen iFrame-Einschränkungen */}
+                    {showCheatModal && (
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm pop-in">
+                            <div className="bg-slate-800 p-6 rounded-2xl border-2 border-slate-600 max-w-sm w-full mx-4 shadow-2xl">
+                                <h3 className="text-xl font-bold mb-4 text-white"><i className="fa-solid fa-key text-yellow-400 mr-2"></i> Lehrer-Bereich</h3>
+                                <p className="text-slate-400 text-sm mb-4">Bitte gib das Passwort zur Freischaltung aller Level ein:</p>
+                                <input 
+                                    type="password" 
+                                    value={passwordInput}
+                                    onChange={(e) => setPasswordInput(e.target.value)}
+                                    onKeyDown={(e) => e.key === 'Enter' && handleCheatSubmit()}
+                                    className={`w-full bg-slate-900 border-2 rounded-xl px-4 py-3 text-white font-bold mb-4 focus:outline-none transition-colors ${cheatError ? 'border-red-500 shake' : 'border-slate-700 focus:border-blue-500'}`}
+                                    placeholder="Passwort eingeben..."
+                                />
+                                {cheatError && <p className="text-red-400 text-sm mb-4 font-bold text-center">Falsches Passwort!</p>}
+                                <div className="flex gap-2">
+                                    <button onClick={() => setShowCheatModal(false)} className="flex-1 py-2 rounded-xl font-bold text-slate-300 bg-slate-700 hover:bg-slate-600 transition-colors">Abbrechen</button>
+                                    <button onClick={handleCheatSubmit} className="flex-1 py-2 rounded-xl font-bold text-white bg-blue-600 hover:bg-blue-500 transition-colors">Entsperren</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    
+                    <div className="space-y-12">
+                        {worldsData.map((world, wIdx) => {
+                            const isWorldUnlocked = wIdx <= maxUnlockedWorld;
+                            
+                            return (
+                                <div key={wIdx} className={`relative p-6 rounded-3xl border-2 ${isWorldUnlocked ? 'bg-slate-800 border-slate-600' : 'bg-slate-800/50 border-slate-800 opacity-70'} transition-all`}>
+                                    
+                                    {!isWorldUnlocked && (
+                                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/80 backdrop-blur-sm rounded-3xl z-10">
+                                            <i className="fa-solid fa-lock text-4xl text-slate-500 mb-2"></i>
+                                            <p className="font-bold text-slate-400">Welt gesperrt</p>
+                                        </div>
+                                    )}
+
+                                    <div className="mb-6">
+                                        <h3 className="text-2xl font-bold mb-1">{world.title}</h3>
+                                        <p className="text-slate-400">{world.description}</p>
+                                    </div>
+
+                                    <div className="flex flex-wrap gap-4 items-center justify-center relative py-8">
+                                        {world.levels.map((lvl, lIdx) => {
+                                            // Level ist freigeschaltet, wenn in vorheriger Welt, oder in aktueller Welt und Index <= maxUnlocked
+                                            const isUnlocked = isWorldUnlocked && (wIdx < maxUnlockedWorld || (wIdx === maxUnlockedWorld && lIdx <= maxUnlockedLevel));
+                                            const isActiveNode = wIdx === maxUnlockedWorld && lIdx === maxUnlockedLevel;
+                                            
+                                            // Icon basierend auf Level-Typ
+                                            let nodeIcon = "fa-book-open";
+                                            if(lvl.type === 'quiz') nodeIcon = "fa-question";
+                                            if(lvl.type === 'boss') nodeIcon = "fa-skull";
+
+                                            return (
+                                                <div key={lIdx} className="relative flex flex-col items-center group">
+                                                    
+                                                    {/* Avatar Positionierung (Map Logic) */}
+                                                    {isActiveNode && (
+                                                        <div className="absolute -top-12 z-20 float">
+                                                            <i className={`fa-solid ${player.icon} text-4xl drop-shadow-lg`} style={{ color: player.color }}></i>
+                                                            <div className="w-4 h-1 bg-black/50 rounded-[100%] mx-auto mt-1 blur-[2px]"></div>
+                                                        </div>
+                                                    )}
+
+                                                    <button 
+                                                        disabled={!isUnlocked}
+                                                        onClick={() => onSelectLevel(wIdx, lIdx)}
+                                                        className={`w-16 h-16 rounded-full flex items-center justify-center text-xl btn-3d border-b-4 shadow-lg
+                                                            ${!isUnlocked ? 'bg-slate-700 border-slate-900 text-slate-500' : 
+                                                              isActiveNode ? 'bg-blue-500 border-blue-700 text-white ring-4 ring-blue-300/30' : 
+                                                              'bg-emerald-500 border-emerald-700 text-white'}`}
+                                                    >
+                                                        {isUnlocked && !isActiveNode ? <i className="fa-solid fa-check"></i> : <i className={`fa-solid ${nodeIcon}`}></i>}
+                                                    </button>
+                                                    <span className="text-xs font-bold mt-2 text-slate-400 text-center w-20 leading-tight">Level {lIdx + 1}</span>
+                                                </div>
+                                            )
+                                        })}
+                                        
+                                        {/* Verbindungslinien (visuell) */}
+                                        <div className="absolute top-1/2 left-0 w-full h-1 bg-slate-700 -z-10 -translate-y-1/2"></div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            );
+        };
+
+        // 3.5. Graphen-Illustrationen
+        const GraphIllustration = ({ type }) => {
+            if (!type) return null;
+
+            const glowFilter = (
+                <defs>
+                    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+                        <feGaussianBlur stdDeviation="3" result="blur" />
+                        <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                    </filter>
+                    <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+                        <polygon points="0 0, 10 3.5, 0 7" fill="#94a3b8" />
+                    </marker>
+                </defs>
+            );
+
+            switch(type) {
+                case 'realGraph':
+                    return (
+                        <svg viewBox="0 0 200 100" className="w-full h-32 md:h-40 mb-6 drop-shadow-xl bg-slate-900/40 rounded-xl border border-slate-700/50">
+                            {glowFilter}
+                            
+                            {/* Linkes System: f(x) = x^2 (Linksgekrümmt) */}
+                            <line x1="10" y1="80" x2="90" y2="80" stroke="#475569" strokeWidth="2" />
+                            <line x1="50" y1="90" x2="50" y2="10" stroke="#475569" strokeWidth="2" />
+                            <text x="85" y="70" fill="#94a3b8" fontSize="8">x</text>
+                            <text x="40" y="15" fill="#94a3b8" fontSize="8">y</text>
+                            
+                            <path d="M 20 20 Q 50 120 80 20" fill="none" stroke="#3b82f6" strokeWidth="3" strokeLinecap="round" filter="url(#glow)"/>
+                            <path d="M 35 45 Q 50 85 65 45" fill="none" stroke="#fcd34d" strokeWidth="2" strokeDasharray="3" markerEnd="url(#arrowhead)"/>
+                            
+                            <text x="50" y="30" fill="#3b82f6" fontSize="10" textAnchor="middle" className="font-bold math">f(x) = x²</text>
+                            <text x="50" y="95" fill="#10b981" fontSize="9" textAnchor="middle" className="font-bold">linksgekrümmt</text>
+
+                            {/* Rechtes System: f(x) = -x^2 (Rechtsgekrümmt) */}
+                            <line x1="110" y1="80" x2="190" y2="80" stroke="#475569" strokeWidth="2" />
+                            <line x1="150" y1="90" x2="150" y2="10" stroke="#475569" strokeWidth="2" />
+                            <text x="185" y="70" fill="#94a3b8" fontSize="8">x</text>
+                            <text x="140" y="15" fill="#94a3b8" fontSize="8">y</text>
+
+                            <path d="M 120 80 Q 150 -20 180 80" fill="none" stroke="#ef4444" strokeWidth="3" strokeLinecap="round" filter="url(#glow)"/>
+                            <path d="M 135 55 Q 150 15 165 55" fill="none" stroke="#fcd34d" strokeWidth="2" strokeDasharray="3" markerEnd="url(#arrowhead)"/>
+                            
+                            <text x="150" y="15" fill="#ef4444" fontSize="10" textAnchor="middle" className="font-bold math">f(x) = -x²</text>
+                            <text x="150" y="27" fill="#ef4444" fontSize="9" textAnchor="middle" className="font-bold">rechtsgekrümmt</text>
+                        </svg>
+                    );
+                case 'smileys':
+                    return (
+                        <svg viewBox="0 0 200 100" className="w-full h-32 md:h-40 mb-6 drop-shadow-xl bg-slate-900/40 rounded-xl border border-slate-700/50">
+                            {glowFilter}
+                            {/* Lachend */}
+                            <path d="M 30 40 Q 60 90 90 40" fill="none" stroke="#10b981" strokeWidth="5" strokeLinecap="round" filter="url(#glow)"/>
+                            <circle cx="45" cy="25" r="4.5" fill="#10b981" />
+                            <circle cx="75" cy="25" r="4.5" fill="#10b981" />
+                            <text x="60" y="95" fill="#10b981" fontSize="10" textAnchor="middle" className="font-bold">linksgekrümmt</text>
+                            
+                            {/* Traurig (Augen jetzt über dem Mund!) */}
+                            <path d="M 110 65 Q 140 15 170 65" fill="none" stroke="#ef4444" strokeWidth="5" strokeLinecap="round" filter="url(#glow)"/>
+                            <circle cx="125" cy="25" r="4.5" fill="#ef4444" />
+                            <circle cx="155" cy="25" r="4.5" fill="#ef4444" />
+                            <text x="140" y="95" fill="#ef4444" fontSize="10" textAnchor="middle" className="font-bold">rechtsgekrümmt</text>
+                        </svg>
+                    );
+                case 'compassPlusMinus':
+                    return (
+                        <svg viewBox="0 0 200 100" className="w-full h-32 md:h-40 mb-6 drop-shadow-xl bg-slate-900/40 rounded-xl border border-slate-700/50">
+                            {glowFilter}
+                            
+                            {/* Linker Graph */}
+                            <text x="50" y="25" fill="#10b981" fontSize="12" textAnchor="middle" className="font-bold">f''(x) &gt; 0</text>
+                            <path d="M 30 40 Q 50 90 70 40" fill="none" stroke="#10b981" strokeWidth="4" strokeLinecap="round" filter="url(#glow)"/>
+                            <text x="50" y="95" fill="#10b981" fontSize="10" textAnchor="middle" className="font-bold">linksgekrümmt</text>
+                            
+                            {/* Rechter Graph */}
+                            <text x="150" y="25" fill="#ef4444" fontSize="12" textAnchor="middle" className="font-bold">f''(x) &lt; 0</text>
+                            <path d="M 130 80 Q 150 30 170 80" fill="none" stroke="#ef4444" strokeWidth="4" strokeLinecap="round" filter="url(#glow)"/>
+                            <text x="150" y="95" fill="#ef4444" fontSize="10" textAnchor="middle" className="font-bold">rechtsgekrümmt</text>
+                        </svg>
+                    );
+                case 'curveRight':
+                    return (
+                        <svg viewBox="0 0 200 100" className="w-full h-32 md:h-40 mb-6 drop-shadow-xl bg-slate-900/40 rounded-xl border border-slate-700/50">
+                            {glowFilter}
+                            {/* Text jetzt oben und Punkte entfernt für Klarheit */}
+                            <text x="100" y="25" fill="#ef4444" fontSize="14" textAnchor="middle" className="font-bold">f''(x) = -4 (negativ)</text>
+                            <path d="M 60 80 Q 100 30 140 80" fill="none" stroke="#ef4444" strokeWidth="6" strokeLinecap="round" filter="url(#glow)"/>
+                            <text x="100" y="95" fill="#94a3b8" fontSize="12" textAnchor="middle" className="font-bold">rechtsgekrümmt</text>
+                        </svg>
+                    );
+                case 'inflectionPoint':
+                    return (
+                        <svg viewBox="0 0 200 100" className="w-full h-32 md:h-40 mb-6 drop-shadow-xl bg-slate-900/40 rounded-xl border border-slate-700/50">
+                            {glowFilter}
+                            <path d="M 40 20 C 90 20, 110 80, 160 80" fill="none" stroke="#8b5cf6" strokeWidth="5" strokeLinecap="round" filter="url(#glow)"/>
+                            <circle cx="100" cy="50" r="6" fill="#fcd34d" filter="url(#glow)"/>
+                            <text x="100" y="35" fill="#fcd34d" fontSize="12" textAnchor="middle" className="font-bold">Wendestelle: f''(x) = 0</text>
+                            <text x="60" y="80" fill="#ef4444" fontSize="10" textAnchor="middle">Rechtsgekrümmt</text>
+                            <text x="140" y="25" fill="#10b981" fontSize="10" textAnchor="middle">Linksgekrümmt</text>
+                        </svg>
+                    );
+                case 'numberLine':
+                    return (
+                        <svg viewBox="0 0 200 100" className="w-full h-32 md:h-40 mb-6 drop-shadow-xl bg-slate-900/40 rounded-xl border border-slate-700/50">
+                            {glowFilter}
+                            <line x1="20" y1="50" x2="180" y2="50" stroke="#94a3b8" strokeWidth="3" markerEnd="url(#arrowhead)"/>
+                            <circle cx="100" cy="50" r="6" fill="#fcd34d" filter="url(#glow)"/>
+                            <text x="100" y="35" fill="#fcd34d" fontSize="14" textAnchor="middle" className="font-bold">x = 2</text>
+                            <text x="60" y="70" fill="#ef4444" fontSize="12" textAnchor="middle">Intervall x &lt; 2</text>
+                            <text x="140" y="70" fill="#10b981" fontSize="12" textAnchor="middle">Intervall x &gt; 2</text>
+                        </svg>
+                    );
+                case 'book':
+                    return (
+                        <svg viewBox="0 0 200 100" className="w-full h-32 md:h-40 mb-6 drop-shadow-xl bg-slate-900/40 rounded-xl border border-slate-700/50">
+                            {glowFilter}
+                            {/* Buch-Umriss */}
+                            <path d="M 40 80 L 40 30 Q 70 20 100 30 L 100 80 Q 70 70 40 80 Z" fill="none" stroke="#3b82f6" strokeWidth="3" strokeLinejoin="round" />
+                            <path d="M 160 80 L 160 30 Q 130 20 100 30 L 100 80 Q 130 70 160 80 Z" fill="none" stroke="#3b82f6" strokeWidth="3" strokeLinejoin="round" />
+                            <line x1="100" y1="30" x2="100" y2="80" stroke="#3b82f6" strokeWidth="3" />
+                            {/* Seiten-Linien */}
+                            <line x1="50" y1="40" x2="80" y2="45" stroke="#475569" strokeWidth="2" strokeLinecap="round" />
+                            <line x1="50" y1="55" x2="85" y2="60" stroke="#475569" strokeWidth="2" strokeLinecap="round" />
+                            {/* Grüner Haken */}
+                            <path d="M 115 55 L 130 70 L 160 30" fill="none" stroke="#10b981" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" filter="url(#glow)" className="pop-in"/>
+                        </svg>
+                    );
+                default:
+                    return null;
+            }
+        };
+
+        // 4. Level Ansicht (Read, Quiz, Boss)
+        const LevelView = ({ level, player, onComplete, onBack }) => {
+            const [lives, setLives] = useState(level.type === 'boss' ? 3 : 1);
+            const [shuffledAnswers, setShuffledAnswers] = useState([]);
+            const [isShaking, setIsShaking] = useState(false);
+            const [feedback, setFeedback] = useState(null);
+            const [isFinished, setIsFinished] = useState(false);
+            
+            // NEU: Lese-Timer & XP-Tracking State
+            const [readTimer, setReadTimer] = useState(0);
+            const [earnedXp, setEarnedXp] = useState(level.xp);
+
+            // Hilfsfunktion zum Mischen
+            const shuffleArray = (array) => {
+                const newArr = [...array];
+                for (let i = newArr.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [newArr[i], newArr[j]] = [newArr[j], newArr[i]];
+                }
+                return newArr;
+            };
+
+            // Init oder Reset beim Laden des Levels
+            useEffect(() => {
+                if (level.answers) {
+                    setShuffledAnswers(shuffleArray(level.answers));
+                }
+                setLives(level.type === 'boss' ? 3 : 1);
+                setFeedback(null);
+                setIsFinished(false);
+                setIsShaking(false);
+                setEarnedXp(level.xp); // Reset der potenziellen XP bei neuem Level
+                
+                // Lese-Timer nur bei "read" Leveln auf 8 Sekunden setzen
+                if (level.type === 'read') {
+                    setReadTimer(8);
+                } else {
+                    setReadTimer(0);
+                }
+            }, [level]);
+
+            // Timer Counter Logic
+            useEffect(() => {
+                let timerInterval = null;
+                if (readTimer > 0) {
+                    timerInterval = setInterval(() => {
+                        setReadTimer(prev => prev - 1);
+                    }, 1000);
+                }
+                return () => {
+                    if (timerInterval) clearInterval(timerInterval);
+                };
+            }, [readTimer]);
+
+            const handleAnswerClick = (answer) => {
+                if (isFinished) return;
+
+                if (answer.correct) {
+                    // Richtig!
+                    setFeedback({ type: 'success', text: answer.feedback });
+                    setIsFinished(true);
+                } else {
+                    // Falsch!
+                    const newLives = lives - 1;
+                    setLives(newLives);
+                    setIsShaking(true);
+
+                    // --- XP Abzug ---
+                    // Strafe ist ein Drittel der Maximal-XP des Levels
+                    const penalty = Math.floor(level.xp / 3);
+                    setEarnedXp(prev => Math.max(0, prev - penalty));
+                    
+                    setFeedback({ 
+                        type: 'error', 
+                        text: `${answer.feedback}<br/><span class="text-red-300 font-black mt-2 inline-block"><i class="fa-solid fa-arrow-trend-down"></i> -${penalty} XP Strafe!</span>` 
+                    });
+                    
+                    setTimeout(() => setIsShaking(false), 500); // Shake Animation beenden
+
+                    if (level.type === 'boss') {
+                        if (newLives <= 0) {
+                            // Game Over für dieses Level
+                            setTimeout(() => {
+                                setFeedback({ type: 'gameover', text: "Keine Leben mehr! Du musst das Level neu starten." });
+                            }, 1000);
+                        } else {
+                            // WICHTIG: Leben abgezogen, jetzt Antworte SHUFFLEN!
+                            setTimeout(() => {
+                                setShuffledAnswers(shuffleArray(level.answers));
+                                setFeedback(null); // Feedback ausblenden für nächsten Versuch
+                            }, 2500); // Zeige das Feedback kurz, dann Shuffle
+                        }
+                    } else {
+                        // Normales Quiz
+                        setTimeout(() => setFeedback(null), 3000);
+                    }
+                }
+            };
+
+            return (
+                <div className="max-w-2xl mx-auto p-4 py-12 pop-in">
+                    <button onClick={onBack} className="text-slate-400 hover:text-white mb-6 font-bold flex items-center gap-2 transition-colors">
+                        <i className="fa-solid fa-arrow-left"></i> Zurück zur Map
+                    </button>
+
+                    <div className={`bg-slate-800 rounded-3xl p-8 shadow-2xl relative transition-transform ${isShaking ? 'shake' : ''}`}>
+                        
+                        {/* Header des Levels */}
+                        <div className="flex justify-between items-start mb-6">
+                            <div>
+                                <span className={`text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full mb-2 inline-block
+                                    ${level.type === 'read' ? 'bg-blue-900 text-blue-300' : 
+                                      level.type === 'boss' ? 'bg-red-900 text-red-300' : 'bg-purple-900 text-purple-300'}`}>
+                                    {level.type === 'read' ? 'Wissen' : level.type === 'boss' ? 'Boss-Kampf' : 'Quiz'}
+                                </span>
+                                <h2 className="text-3xl font-black">{level.title}</h2>
+                            </div>
+                            
+                            {/* Boss Leben-Anzeige */}
+                            {level.type === 'boss' && (
+                                <div className="flex gap-1 text-red-500 text-2xl drop-shadow-[0_0_8px_rgba(239,68,68,0.8)]">
+                                    {[...Array(3)].map((_, i) => (
+                                        <i key={i} className={`fa-solid fa-heart ${i >= lives ? 'text-slate-700 opacity-50' : 'animate-pulse'}`}></i>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Illustration */}
+                        <GraphIllustration type={level.graphType} />
+
+                        {/* Content */}
+                        <div className="text-lg text-slate-300 mb-6 leading-relaxed bg-slate-900/50 p-6 rounded-2xl border border-slate-700" 
+                             dangerouslySetInnerHTML={{ __html: level.text }}>
+                        </div>
+
+                        {/* Mathe-Definitionsbox */}
+                        {level.definition && (
+                            <div className="mb-8 p-5 bg-blue-950/40 border-l-4 border-blue-500 rounded-r-xl flex items-start gap-4 shadow-[0_4px_20px_rgba(59,130,246,0.15)] relative overflow-hidden">
+                                <div className="absolute top-0 right-0 -mt-4 -mr-4 text-blue-500/10 text-8xl">
+                                    <i className="fa-solid fa-graduation-cap"></i>
+                                </div>
+                                <div className="text-blue-400 text-2xl mt-1 z-10">
+                                    <i className="fa-solid fa-graduation-cap"></i>
+                                </div>
+                                <div className="text-blue-100/90 leading-relaxed z-10 text-[15px]" 
+                                     dangerouslySetInnerHTML={{ __html: level.definition }}>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Interaktion je nach Typ */}
+                        {level.type === 'read' ? (
+                            <button 
+                                onClick={() => onComplete(level.xp)} // Lese-Level geben immer volle XP
+                                disabled={readTimer > 0}
+                                className={`w-full py-4 rounded-xl font-bold text-xl text-white btn-3d border-b-4 transition-all duration-300
+                                    ${readTimer > 0 
+                                        ? 'bg-slate-700 border-slate-900 cursor-not-allowed opacity-80 text-slate-400' 
+                                        : 'bg-blue-600 border-blue-800 hover:bg-blue-500'}`}
+                            >
+                                {readTimer > 0 ? (
+                                    <span><i className="fa-regular fa-clock mr-2"></i> Bitte Text lesen... ({readTimer}s)</span>
+                                ) : (
+                                    <span>Verstanden! (+{level.xp} XP) <i className="fa-solid fa-arrow-right ml-2"></i></span>
+                                )}
+                            </button>
+                        ) : (
+                            <div className="space-y-4">
+                                {!isFinished && feedback?.type !== 'gameover' && shuffledAnswers.map((answer, idx) => (
+                                    <button 
+                                        key={idx}
+                                        onClick={() => handleAnswerClick(answer)}
+                                        disabled={feedback !== null && feedback.type === 'error' && level.type === 'boss'} // Sperren während Feedback/Shuffle läuft
+                                        className={`w-full text-left p-4 rounded-xl font-bold text-lg btn-3d bg-slate-700 border-b-4 border-slate-900 hover:bg-slate-600 flex items-center justify-between group
+                                            ${feedback?.type === 'error' ? 'opacity-50' : ''}`}
+                                    >
+                                        <span dangerouslySetInnerHTML={{ __html: answer.text }}></span>
+                                        <i className="fa-solid fa-circle-chevron-right text-slate-500 group-hover:text-white transition-colors"></i>
+                                    </button>
+                                ))}
+
+                                {/* Feedback Box */}
+                                {feedback && (
+                                    <div className={`p-4 rounded-xl mt-4 font-bold text-center pop-in
+                                        ${feedback.type === 'success' ? 'bg-emerald-900/50 text-emerald-400 border border-emerald-700' : 
+                                          feedback.type === 'error' ? 'bg-red-900/50 text-red-400 border border-red-700' : 
+                                          'bg-slate-900 text-red-500 border-2 border-red-500'}`}>
+                                        
+                                        {feedback.type === 'success' && <i className="fa-solid fa-check-circle text-2xl mb-2 block"></i>}
+                                        {feedback.type === 'error' && <i className="fa-solid fa-xmark-circle text-2xl mb-2 block"></i>}
+                                        {feedback.type === 'gameover' && <i className="fa-solid fa-skull-crossbones text-4xl mb-2 block"></i>}
+                                        
+                                        <span dangerouslySetInnerHTML={{ __html: feedback.text }}></span>
+                                        
+                                        {feedback.type === 'error' && level.type === 'boss' && lives > 0 && (
+                                            <p className="text-sm mt-2 opacity-80 italic text-yellow-300">Mischt Antworten neu...</p>
+                                        )}
+                                    </div>
+                                )}
+
+                                {/* Success Button - ZEIGT NUN DIE BERECHNETEN XP AN */}
+                                {isFinished && (
+                                    <button 
+                                        onClick={() => onComplete(earnedXp)}
+                                        className="w-full py-4 mt-4 rounded-xl font-bold text-xl text-white btn-3d bg-emerald-600 border-b-4 border-emerald-800 hover:bg-emerald-500 pop-in"
+                                    >
+                                        Weiter (+{earnedXp} XP) <i className="fa-solid fa-arrow-right ml-2"></i>
+                                    </button>
+                                )}
+
+                                {/* Game Over Button */}
+                                {feedback?.type === 'gameover' && (
+                                    <button 
+                                        onClick={() => {
+                                            setLives(3);
+                                            setFeedback(null);
+                                            setShuffledAnswers(shuffleArray(level.answers));
+                                            // Bei Gameover bleibt earnedXp niedrig/auf 0, man bekommt beim Retry also nicht wieder volle Punkte!
+                                        }}
+                                        className="w-full py-4 mt-4 rounded-xl font-bold text-xl text-white btn-3d bg-red-600 border-b-4 border-red-800 hover:bg-red-500 pop-in"
+                                    >
+                                        <i className="fa-solid fa-rotate-right mr-2"></i> Erneut versuchen
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // --- HAUPT-APP ---
+        const App = () => {
+            const [gameState, setGameState] = useState('login'); // login, map, level
+            const [player, setPlayer] = useState(null);
+            
+            // Spielfortschritt
+            const [maxUnlocked, setMaxUnlocked] = useState({ world: 0, level: 0 });
+            const [currentActive, setCurrentActive] = useState({ world: 0, level: 0 }); 
+
+            const handleStart = (playerData) => {
+                setPlayer(playerData);
+                setGameState('map');
+            };
+
+            const handleUnlockAll = () => {
+                setMaxUnlocked({
+                    world: worldsData.length - 1,
+                    level: worldsData[worldsData.length - 1].levels.length - 1
+                });
+            };
+
+            const handleLevelComplete = (earnedXP) => {
+                setPlayer(prev => ({ ...prev, xp: prev.xp + earnedXP }));
+
+                let nextLevel = currentActive.level + 1;
+                let nextWorld = currentActive.world;
+
+                if (nextLevel >= worldsData[nextWorld].levels.length) {
+                    nextLevel = 0;
+                    nextWorld += 1;
+                }
+
+                if (nextWorld >= worldsData.length) {
+                    setGameState('map');
+                    return; 
+                }
+
+                if (nextWorld > maxUnlocked.world || (nextWorld === maxUnlocked.world && nextLevel > maxUnlocked.level)) {
+                    setMaxUnlocked({ world: nextWorld, level: nextLevel });
+                }
+
+                setGameState('map');
+            };
+
+            return (
+                <div className="min-h-screen pb-12">
+                    {gameState === 'login' && <LoginScreen onStart={handleStart} />}
+                    
+                    {gameState !== 'login' && player && (
+                        <>
+                            <Header player={player} />
+                            
+                            {gameState === 'map' && (
+                                <WorldMap 
+                                    player={player}
+                                    maxUnlockedWorld={maxUnlocked.world}
+                                    maxUnlockedLevel={maxUnlocked.level}
+                                    onSelectLevel={(wIdx, lIdx) => {
+                                        setCurrentActive({ world: wIdx, level: lIdx });
+                                        setGameState('level');
+                                    }}
+                                    onUnlockAll={handleUnlockAll}
+                                />
+                            )}
+
+                            {gameState === 'level' && (
+                                <LevelView 
+                                    level={worldsData[currentActive.world].levels[currentActive.level]}
+                                    player={player}
+                                    onComplete={handleLevelComplete}
+                                    onBack={() => setGameState('map')}
+                                />
+                            )}
+                        </>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
